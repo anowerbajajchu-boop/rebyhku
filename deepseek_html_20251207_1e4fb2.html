@@ -1,0 +1,557 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Royal Enfield Price & VAT Calculator</title>
+
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <!-- Add Firebase SDKs -->
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+
+  <style>
+    :root{
+      --re-red:#D32F2F; --re-dark:#222; --muted:#6b6b6b; --accent:#1976D2; --success:#2E7D32; --purple:#6A1B9A;
+      --glass:rgba(255,255,255,0.96);
+    }
+    html,body{height:100%; margin:0; font-family:Inter, system-ui, -apple-system, "Segoe UI", Roboto, Arial; background:#fbfbfb; color:var(--re-dark);}
+    .topbar{display:flex;align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid #eee;background:#fff;}
+    .logo{width:44px;height:44px;background:url('https://upload.wikimedia.org/wikipedia/commons/3/3c/Royal_Enfield_Logo.svg') center/contain no-repeat;}
+    .title{font-size:18px;font-weight:700;color:var(--re-red);}
+    .subtitle{font-size:12px;color:var(--muted);margin-top:2px;}
+    .container{max-width:980px;margin:18px auto;padding:12px;display:flex;gap:16px;box-sizing:border-box;}
+    .panel{background:var(--glass);border-radius:12px;padding:12px;box-shadow:0 8px 20px rgba(16,24,40,0.04);}
+    .left{flex:2;} .right{flex:1;max-height:72vh;overflow:auto;}
+    
+    label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px;font-weight:600;}
+    textarea,input[type="number"],input[type="text"]{width:100%;padding:10px;border-radius:8px;border:1px solid #e0e0e0;font-size:14px;box-sizing:border-box; transition:border 0.2s;}
+    textarea:focus, input:focus{border-color:var(--re-red); outline:none;}
+    textarea{min-height:88px;resize:vertical;}
+    
+    .row{display:flex;gap:8px;align-items:center;}
+    .small-btn{padding:8px 10px;border-radius:8px;border:1px solid #e0e0e0;background:#fff;cursor:pointer; font-weight:700;}
+    
+    .clear-btn{background:#fbeaea;border:1px solid #eccbcb;color:var(--re-red);padding:10px;border-radius:8px;cursor:pointer;width:100%; font-weight:600; font-size:13px; margin-top:8px;} /* Unified clear style */
+    
+    /* Common Grid */
+    .common-grid{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px;}
+    .common-item{background:var(--re-red);color:#fff;padding:6px 10px;border-radius:6px;border:none;cursor:pointer;font-weight:600;font-size:13px;}
+    .common-item:hover{opacity:0.9;}
+
+    /* Manual Calc Box (Medium Size) */
+    .manual-box{margin-top:16px;padding:10px;border-radius:8px;background:#fff;border:1px solid #eee;}
+    .manual-title{font-size:13px;font-weight:700;color:var(--accent);margin-bottom:8px;border-bottom:1px solid #f0f0f0;padding-bottom:4px;}
+    .compact-inputs{display:flex;gap:10px;}
+    .compact-inputs > div{flex:1;}
+    
+    .manual-action-group{display:flex; flex-direction:column; gap:4px;}
+    .medium-btn{background:var(--accent);color:#fff;padding:8px;border-radius:6px;border:none;font-weight:600;cursor:pointer;width:100%;}
+    .medium-clear-btn{background:#f0f3f5;color:var(--muted);padding:8px;border-radius:6px;border:1px solid #e0e0e0;font-weight:600;cursor:pointer;width:100%;}
+    
+    /* Focused Main Action Buttons */
+    .action-area{margin-top:20px;border-top:1px solid #eee;padding-top:16px;}
+    .big-calc-btn{width:100%;background:var(--re-red);color:#fff;padding:14px;border-radius:10px;border:none;font-size:16px;font-weight:800;cursor:pointer;box-shadow:0 4px 12px rgba(211,47,47,0.25); transition:transform 0.1s;}
+    .big-calc-btn:active{transform:scale(0.98);}
+    .secondary-actions{display:flex;gap:10px;margin-top:10px;}
+    .sec-btn{flex:1;padding:10px;border-radius:8px;border:1px solid #e0e0e0;background:#fff;cursor:pointer;font-weight:600;display:flex;align-items:center;justify-content:center;gap:6px;}
+
+    /* Custom Colors for Secondary Buttons */
+    .download-btn { 
+      background: #E8F5E9; 
+      border-color: var(--success);
+      color: var(--success);
+    }
+    .copy-btn { 
+      background: #E3F2FD; 
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    /* Firebase Sync Button */
+    .sync-btn { 
+      background: #F3E5F5; 
+      border-color: var(--purple);
+      color: var(--purple);
+    }
+
+    /* Table Styles */
+    .result-area{margin-top:16px;}
+    table{width:100%;border-collapse:collapse;font-size:13px;background:#fff;border-radius:8px;overflow:hidden;box-shadow:0 6px 18px rgba(16,24,40,0.04);}
+    thead th{background:var(--re-red);color:#fff;padding:10px;font-weight:700;text-align:center;}
+    tbody td{padding:9px;border-bottom:1px solid #f3f3f3;text-align:center;}
+    tbody tr:nth-child(even){background:#fbfbfb;}
+    .total-row{background:#fff8b5 !important; font-weight:bold;}
+    .vat-total{background:#ffcdd2 !important; color:#d32f2f;}
+    .summary{margin-top:12px;padding:12px;border-radius:8px;background:#fff7f7;border:1px solid rgba(211,47,47,0.06);color:var(--re-red);font-weight:700;text-align:center;}
+    
+    /* History */
+    .history-list{list-style:none;padding:0;margin:6px 0 0;display:flex;flex-direction:column;gap:8px;}
+    .history-item{background:#fff;padding:8px;border-radius:8px;border:1px solid #eee;cursor:pointer;}
+    .history-item:hover{border-color:var(--re-red);}
+    .meta{color:var(--muted);font-size:12px;margin-top:6px;}
+    
+    .footer{text-align:center;color:var(--muted);font-size:13px;margin:18px 0 36px;}
+    @media(max-width:880px){.container{flex-direction:column;padding:12px;} .right{max-height:none;}}
+  </style>
+</head>
+<body>
+
+  <div class="topbar">
+    <div class="logo" aria-hidden="true"></div>
+    <div>
+      <div class="title">Royal Enfield Price & VAT Calculator</div>
+      <div class="subtitle">Developed by HKU</div>
+    </div>
+  </div>
+
+  <div class="container">
+    <div class="panel left">
+      <label for="spInput">Selling Prices (comma-separated)</label>
+      <textarea id="spInput" placeholder="e.g. 371500, 417500 — can repeat or add custom"></textarea>
+
+      <label style="margin-top:10px;">Common Prices (click to add)</label>
+      <div class="common-grid" id="commonGrid"></div>
+      
+      <button class="clear-btn" id="clearSP" style="margin-top:12px; width:50%; min-width:180px;">Clear Selling Price & Result</button>
+
+      <hr style="border:0; border-top:1px solid #eee; margin:16px 0;">
+
+      <div style="display:flex;gap:12px; align-items:flex-end;">
+        <div style="flex:1;">
+          <label>Profit %</label>
+          <div class="row" style="align-items:center;">
+            <button class="small-btn" id="profitDec">− </button> 
+            <input id="profitInput" type="number" value="4.5" step="0.1" style="text-align:center;font-weight:700;">
+            <button class="small-btn" id="profitInc">+</button> 
+          </div>
+        </div>
+        
+        <div style="width:140px;">
+          <label>&nbsp;</label>
+          <button class="clear-btn" id="resetProfit" style="margin:0;">Reset Profit % to 4.5</button>
+        </div>
+      </div>
+
+      <div class="manual-box">
+        <div class="manual-title">Check Profit % (Manual)</div>
+        <div class="compact-inputs">
+          <div>
+            <label style="margin-bottom:2px;">SP</label>
+            <input id="ppSP" type="number" placeholder="Selling Price" style="padding:8px;">
+          </div>
+          <div>
+            <label style="margin-bottom:2px;">BP</label>
+            <input id="ppBP" type="number" placeholder="Buying Price" style="padding:8px;">
+          </div>
+          <div style="flex:0.8; display:flex; flex-direction:column; gap:4px;" class="manual-action-group">
+             <button class="medium-btn" id="ppCalcBtn" style="margin-top:0; flex:1;">Get %</button>
+             <button class="medium-clear-btn" id="ppClearBtn" style="flex:1;">Clear Manual</button> 
+          </div>
+        </div>
+        <div id="ppResult" style="margin-top:8px;font-size:13px;font-weight:700;color:var(--re-red);text-align:right;min-height:16px;"></div>
+      </div>
+
+      <div class="action-area">
+        <button class="big-calc-btn" id="calcBtn">CALCULATE VAT</button>
+        
+        <div class="secondary-actions">
+          <button class="sec-btn download-btn" id="downloadBtn">
+            <span>⬇</span> Download Excel
+          </button>
+          <button class="sec-btn copy-btn" id="copyBtn">
+            <span>📋</span> Copy Data
+          </button>
+          <button class="sec-btn sync-btn" id="syncBtn">
+            <span>☁️</span> Sync to Cloud
+          </button>
+        </div>
+      </div>
+
+      <div class="result-area" id="resultArea"></div>
+    </div>
+
+    <div class="panel right">
+      <h3 style="margin:0 0 8px 0;">History (last 7)</h3>
+      <div style="font-size:13px;color:var(--muted);margin-bottom:8px;">Click to load full details</div>
+      <ul class="history-list" id="historyList"></ul>
+    </div>
+  </div>
+
+  <div class="footer">© Developed by HKU</div>
+
+<script>
+/* ---------- Config & utils ---------- */
+const COMMON = [371500,417500,432500,437500,447700,483000,508000];
+const HISTORY_KEY = 're_vat_calc_v2'; 
+function fmt(n){ return Number(n).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}); }
+
+// REPLACE THIS WITH YOUR ACTUAL FIREBASE CONFIG
+const firebaseConfig = {
+  apiKey: "YOUR_ACTUAL_API_KEY_HERE",
+  authDomain: "YOUR_ACTUAL_PROJECT_ID.firebaseapp.com",
+  projectId: "YOUR_ACTUAL_PROJECT_ID",
+  storageBucket: "YOUR_ACTUAL_PROJECT_ID.appspot.com",
+  messagingSenderId: "YOUR_ACTUAL_SENDER_ID",
+  appId: "YOUR_ACTUAL_APP_ID"
+};
+
+/* ---------- Firebase Initialization ---------- */
+let db = null;
+let isFirebaseInitialized = false;
+
+function initializeFirebase() {
+  try {
+    if (!firebase.apps.length) {
+      firebase.initializeApp(firebaseConfig);
+    }
+    db = firebase.firestore();
+    isFirebaseInitialized = true;
+    console.log("Firebase initialized successfully");
+    return true;
+  } catch (error) {
+    console.error("Firebase initialization error:", error);
+    alert("Firebase initialization failed: " + error.message);
+    return false;
+  }
+}
+
+/* ---------- Firebase Sync Functions ---------- */
+async function syncToCloud() {
+  if (!isFirebaseInitialized) {
+    if (!initializeFirebase()) return;
+  }
+  
+  const hist = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+  if (hist.length === 0) {
+    alert('No calculation data found to sync — calculate first');
+    return;
+  }
+  
+  const latest = hist[0];
+  const syncData = {
+    ...latest,
+    syncTimestamp: firebase.firestore.FieldValue.serverTimestamp(),
+    deviceInfo: {
+      userAgent: navigator.userAgent,
+      platform: navigator.platform,
+      timestamp: new Date().toISOString()
+    }
+  };
+  
+  try {
+    // Show loading state
+    const syncBtn = document.getElementById('syncBtn');
+    const originalText = syncBtn.innerHTML;
+    syncBtn.innerHTML = '<span>⏳</span> Syncing...';
+    syncBtn.disabled = true;
+    
+    // Add to Firestore
+    const docRef = await db.collection('calculations').add(syncData);
+    
+    // Update UI
+    syncBtn.innerHTML = '<span>✅</span> Synced!';
+    syncBtn.style.background = '#E8F5E9';
+    syncBtn.style.borderColor = '#2E7D32';
+    syncBtn.style.color = '#2E7D32';
+    
+    console.log("Data synced successfully with ID:", docRef.id);
+    
+    // Reset button after 2 seconds
+    setTimeout(() => {
+      syncBtn.innerHTML = originalText;
+      syncBtn.style.background = '#F3E5F5';
+      syncBtn.style.borderColor = '#6A1B9A';
+      syncBtn.style.color = '#6A1B9A';
+      syncBtn.disabled = false;
+    }, 2000);
+    
+  } catch (error) {
+    console.error("Error syncing to Firebase:", error);
+    alert("Sync failed: " + error.message);
+    
+    // Reset button on error
+    const syncBtn = document.getElementById('syncBtn');
+    syncBtn.innerHTML = '<span>☁️</span> Sync to Cloud';
+    syncBtn.disabled = false;
+  }
+}
+
+async function loadFromCloud() {
+  if (!isFirebaseInitialized) {
+    if (!initializeFirebase()) return;
+  }
+  
+  try {
+    const querySnapshot = await db.collection('calculations')
+      .orderBy('syncTimestamp', 'desc')
+      .limit(5)
+      .get();
+    
+    if (querySnapshot.empty) {
+      alert('No cloud data found');
+      return;
+    }
+    
+    const cloudData = [];
+    querySnapshot.forEach(doc => {
+      const data = doc.data();
+      cloudData.push({
+        id: doc.id,
+        date: data.date || new Date(data.syncTimestamp?.toDate()).toLocaleString(),
+        meta: data.meta || 'Cloud Calculation',
+        rows: data.rows || [],
+        profitPct: data.profitPct || 4.5
+      });
+    });
+    
+    // Display cloud data in a modal or alert
+    let cloudList = "Cloud Calculations:\n\n";
+    cloudData.forEach((item, index) => {
+      cloudList += `${index + 1}. ${item.date}\n   ${item.meta}\n\n`;
+    });
+    
+    const selection = prompt(cloudList + "Enter number to load (or cancel):");
+    if (selection && !isNaN(selection)) {
+      const idx = parseInt(selection) - 1;
+      if (idx >= 0 && idx < cloudData.length) {
+        const selected = cloudData[idx];
+        document.getElementById('spInput').value = selected.rows.map(r => r.SP).join(',');
+        document.getElementById('profitInput').value = selected.profitPct;
+        renderTable(selected.rows, selected.rows.reduce((s, r) => s + r.VATDifference, 0));
+        alert(`Loaded calculation from cloud`);
+      }
+    }
+    
+  } catch (error) {
+    console.error("Error loading from Firebase:", error);
+    alert("Load from cloud failed: " + error.message);
+  }
+}
+
+/* ---------- Render common buttons ---------- */
+const grid = document.getElementById('commonGrid');
+COMMON.forEach(p=>{
+  const b=document.createElement('button');
+  b.className='common-item'; b.textContent=p; b.onclick=()=> appendPrice(p);
+  grid.appendChild(b);
+});
+function appendPrice(p){
+  const ta=document.getElementById('spInput');
+  const currentValue = ta.value.trim();
+  if(currentValue === '') {
+    ta.value = p;
+  } else {
+    ta.value = currentValue + (currentValue.endsWith(',') ? '' : ',') + p;
+  }
+  ta.focus();
+}
+
+/* ---------- profit +/- ---------- */
+document.getElementById('profitInc').addEventListener('click', ()=> changeProfit(0.10));
+document.getElementById('profitDec').addEventListener('click', ()=> changeProfit(-0.10));
+function changeProfit(delta){
+  const el=document.getElementById('profitInput');
+  let v=parseFloat(el.value)||0; v=+(v+delta).toFixed(2);
+  el.value=v;
+}
+
+/* ---------- Clear SP Button (NEW POSITION) ---------- */
+document.getElementById('clearSP').addEventListener('click', ()=>{
+  document.getElementById('spInput').value='';
+  document.getElementById('resultArea').innerHTML='';
+});
+
+/* ---------- Reset Profit Button (NEW FUNCTIONALITY) ---------- */
+document.getElementById('resetProfit').addEventListener('click', ()=>{
+  document.getElementById('profitInput').value = '4.5'; // Reset main profit % to 4.5
+});
+
+/* ---------- manual profit calc and clear (UPDATED CLEAR) ---------- */
+document.getElementById('ppCalcBtn').addEventListener('click', ()=>{
+  const sp=Number(document.getElementById('ppSP').value);
+  const bp=Number(document.getElementById('ppBP').value);
+  if(!sp || sp<=0 || isNaN(bp)){ alert('Enter valid SP and BP'); return; }
+  const pct = ((sp - bp) * 100) / sp;
+  const p = pct.toFixed(2);
+  document.getElementById('ppResult').innerHTML = `Result: ${p}%`;
+  document.getElementById('profitInput').value = p;
+});
+
+// Clear Manual Button
+document.getElementById('ppClearBtn').addEventListener('click', ()=>{
+  document.getElementById('ppSP').value = ''; // Clear manual SP
+  document.getElementById('ppBP').value = ''; // Clear manual BP
+  document.getElementById('ppResult').innerHTML = ''; // Clear manual result
+});
+
+
+/* ---------- history ---------- */
+function loadHistory(){ const raw=localStorage.getItem(HISTORY_KEY); const list=raw?JSON.parse(raw):[]; renderHistory(list); return list; }
+function saveHistory(obj){ let list = loadHistory(); list.unshift(obj); if(list.length>7) list=list.slice(0,7); localStorage.setItem(HISTORY_KEY,JSON.stringify(list)); renderHistory(list); }
+function renderHistory(list){
+  const ul=document.getElementById('historyList'); ul.innerHTML='';
+  (list||[]).forEach((it,i)=>{
+    const li=document.createElement('li'); li.className='history-item';
+    li.innerHTML=`<div><strong>${it.date}</strong></div><div class="meta">${it.meta}</div>`;
+    li.onclick = ()=> loadHistoryItem(i);
+    ul.appendChild(li);
+  });
+}
+
+/* ---------- calc & render ---------- */
+function parseSPs(text){ return text.split(',').map(s=>s.trim()).filter(Boolean).map(x=>Number(x)).filter(n=>!Number.isNaN(n)); }
+
+function calculateAndRender(save=true){
+  const spText = document.getElementById('spInput').value || '';
+  const sps = parseSPs(spText);
+  if(sps.length===0){ alert('Enter at least one Selling Price'); return; }
+  const profitPct = Number(document.getElementById('profitInput').value)||0;
+  const profitRate = profitPct/100;
+
+  const rows=[]; let totalVATDiff=0;
+  sps.forEach(sp=>{
+    const BP = sp / (1 + profitRate);
+    const NSP = sp * 100 / 115;
+    const SellingVAT = NSP * 0.15;
+    const NBP = BP * 100 / 115;
+    const BuyingVAT = NBP * 0.15;
+    const Profit = sp - BP;
+    const NetProfit = NSP - NBP;
+    const VATDiff = SellingVAT - BuyingVAT;
+    totalVATDiff += VATDiff;
+    rows.push({
+      SP: Number(sp.toFixed(2)),
+      NSP: Number(NSP.toFixed(2)),
+      SellingVAT: Number(SellingVAT.toFixed(2)),
+      BP: Number(BP.toFixed(2)),
+      NBP: Number(NBP.toFixed(2)),
+      BuyingVAT: Number(BuyingVAT.toFixed(2)),
+      Profit: Number(Profit.toFixed(2)),
+      NetProfit: Number(NetProfit.toFixed(2)),
+      VATDifference: Number(VATDiff.toFixed(2))
+    });
+  });
+
+  renderTable(rows, totalVATDiff);
+
+  if(save){
+    saveHistory({ date: new Date().toLocaleString(), meta: `${rows.length} SP(s) · Profit ${profitPct}% · Total VAT Diff: ${fmt(totalVATDiff)}`, rows: rows, profitPct: profitPct });
+  }
+}
+
+function renderTable(rows, totalVATDiff){
+  const area=document.getElementById('resultArea');
+  if(!rows || rows.length===0){ area.innerHTML=''; return; }
+
+  const totals = { SP: 0, NSP: 0, SellingVAT: 0, BP: 0, NBP: 0, BuyingVAT: 0, Profit: 0, NetProfit: 0, VATDifference: 0 };
+  rows.forEach(r => {
+    totals.SP += r.SP; totals.NSP += r.NSP; totals.SellingVAT += r.SellingVAT;
+    totals.BP += r.BP; totals.NBP += r.NBP; totals.BuyingVAT += r.BuyingVAT;
+    totals.Profit += r.Profit; totals.NetProfit += r.NetProfit; totals.VATDifference += r.VATDifference;
+  });
+
+  let html='<table><thead><tr><th>SP</th><th>NSP</th><th>Selling Mushok</th><th>BP</th><th>NBP</th><th>Buying Mushok</th><th>Profit</th><th>Net Profit</th><th>VAT Diff</th></tr></thead><tbody>';
+  
+  rows.forEach(r=>{
+    html+=`<tr>
+      <td>${fmt(r.SP)}</td><td>${fmt(r.NSP)}</td><td>${fmt(r.SellingVAT)}</td>
+      <td>${fmt(r.BP)}</td><td>${fmt(r.NBP)}</td><td>${fmt(r.BuyingVAT)}</td>
+      <td>${fmt(r.Profit)}</td><td>${fmt(r.NetProfit)}</td><td>${fmt(r.VATDifference)}</td>
+    </tr>`;
+  });
+
+  html += `<tr class="total-row">
+    <td>${fmt(totals.SP)}</td><td>${fmt(totals.NSP)}</td><td>${fmt(totals.SellingVAT)}</td>
+    <td>${fmt(totals.BP)}</td><td>${fmt(totals.NBP)}</td><td>${fmt(totals.BuyingVAT)}</td>
+    <td>${fmt(totals.Profit)}</td><td>${fmt(totals.NetProfit)}</td>
+    <td class="vat-total">${fmt(totals.VATDifference)}</td>
+  </tr>`;
+  
+  html += '</tbody></table>';
+  html += `<div class="summary">Total VAT Difference: ${fmt(totalVATDiff)} BDT</div>`;
+  area.innerHTML = html;
+}
+
+/* ---------- load history item ---------- */
+function loadHistoryItem(idx){
+  const list = JSON.parse(localStorage.getItem(HISTORY_KEY)||'[]'); const item = list[idx]; if(!item) return;
+  document.getElementById('spInput').value = item.rows.map(r=>r.SP).join(',');
+  document.getElementById('profitInput').value = item.profitPct;
+  renderTable(item.rows, item.rows.reduce((s,r)=>s+r.VATDifference,0));
+}
+
+/* ---------- copy to clipboard ---------- */
+function copyToClipboard() {
+  const table = document.querySelector('#resultArea table');
+  if (!table) { alert('No table to copy — calculate first'); return; }
+  let text = '';
+  const headers = Array.from(table.querySelectorAll('thead th')).map(th => th.textContent);
+  text += headers.join('\t') + '\n';
+  const rows = table.querySelectorAll('tbody tr');
+  rows.forEach(row => {
+    const cells = Array.from(row.querySelectorAll('td')).map(td => td.textContent.replace(/,/g, ''));
+    text += cells.join('\t') + '\n';
+  });
+  navigator.clipboard.writeText(text).catch(err => { console.error('Copy failed', err); });
+}
+
+/* ---------- download Excel ---------- */
+function downloadExcel(){
+  const hist = JSON.parse(localStorage.getItem(HISTORY_KEY)||'[]');
+  if(hist.length===0){ alert('No calculation found — calculate first'); return; }
+  const latest = hist[0];
+  const headers = ["SP","NSP","Selling Mushok","BP","NBP","Buying Mushok","Profit","Net Profit","VAT Difference"];
+  
+  const dataRows = latest.rows.map(r => [r.SP, r.NSP, r.SellingVAT, r.BP, r.NBP, r.BuyingVAT, r.Profit, r.NetProfit, r.VATDifference]);
+  
+  const totals = dataRows.reduce((acc,row)=>{
+    for(let i=0;i<row.length;i++){ acc[i] = (acc[i]||0) + (typeof row[i]==='number'? row[i]:0); }
+    return acc;
+  },[]);
+  const totalsRow = ["TOTAL", totals[1], totals[2], totals[3], totals[4], totals[5], totals[6], totals[7], totals[8]];
+
+  if(window.XLSX){
+    const wsData = [headers, ...dataRows, totalsRow];
+    const ws = XLSX.utils.aoa_to_sheet(wsData);
+    
+    if(ws['!ref']) {
+       const range = XLSX.utils.decode_range(ws['!ref']);
+       for (let R = range.s.r; R <= range.e.r; ++R){
+          for (let C = range.s.c; C <= range.e.c; ++C){
+             const cell = ws[XLSX.utils.encode_cell({r:R,c:C})];
+             if(!cell) continue;
+             if(!cell.s) cell.s = {};
+             cell.s.alignment = {horizontal:"center", vertical:"center"};
+             if(R===0) { cell.s.fill={fgColor:{rgb:"D32F2F"}}; cell.s.font={bold:true,color:{rgb:"FFFFFF"}}; }
+             if(R===range.e.r) { cell.s.fill={fgColor:{rgb:"FFF8B5"}}; cell.s.font={bold:true}; }
+          }
+       }
+    }
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Calculation");
+    XLSX.writeFile(wb, `RoyalEnfield_Calc_${Date.now()}.xlsx`);
+  } else {
+    alert("Excel library not loaded.");
+  }
+}
+
+/* ---------- wire events ---------- */
+document.getElementById('calcBtn').addEventListener('click', ()=> calculateAndRender(true));
+document.getElementById('downloadBtn').addEventListener('click', downloadExcel);
+document.getElementById('copyBtn').addEventListener('click', copyToClipboard);
+document.getElementById('syncBtn').addEventListener('click', syncToCloud);
+
+// Add right-click context menu for cloud load
+document.addEventListener('contextmenu', function(e) {
+  if (e.target.id === 'historyList' || e.target.closest('#historyList')) {
+    e.preventDefault();
+    loadFromCloud();
+  }
+});
+
+/* ---------- init ---------- */
+renderHistory(loadHistory());
+</script>
+</body>
+</html>
